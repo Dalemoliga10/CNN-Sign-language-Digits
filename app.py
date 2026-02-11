@@ -4,33 +4,58 @@ import numpy as np
 import tensorflow as tf
 from PIL import Image
 
+# -------------------------------
+# Configuración de la página
+# -------------------------------
 st.set_page_config(
-    page_title="Prueba Streamlit - Sign Language Digits",
+    page_title="CNN Sign Language Digits",
     layout="centered"
 )
 
+# -------------------------------
+# Cargar modelo
+# -------------------------------
 @st.cache_resource
 def load_model():
     return tf.keras.models.load_model("modeloSignos.h5")
 
 model = load_model()
 
-def reshape_img(image):
-    # Convertir a escala de grises
+# Mostrar input shape (útil para debug en Streamlit Cloud logs)
+st.write("🔎 Input shape del modelo:", model.input_shape)
+
+# -------------------------------
+# Preprocesamiento dinámico
+# -------------------------------
+def preprocess_image(image, model):
     img = np.array(image.convert("L"))
-
-    # Redimensionar a 28x28
     img = cv2.resize(img, (28, 28))
-
-    # Normalizar
     img = img / 255.0
 
-    img_cnn = img.reshape(1, 1, 28, 28)
+    input_shape = model.input_shape
 
+    # Caso 1: modelo Dense (784)
+    if len(input_shape) == 2 and input_shape[1] == 784:
+        img = img.reshape(1, 784)
 
-    return img, img_cnn
+    # Caso 2: CNN channels_first (1,28,28)
+    elif len(input_shape) == 4 and input_shape[1] == 1:
+        img = img.reshape(1, 1, 28, 28)
 
-st.title("Reconocimiento de dígitos en Lenguaje de Señas")
+    # Caso 3: CNN channels_last (28,28,1)
+    elif len(input_shape) == 4 and input_shape[-1] == 1:
+        img = img.reshape(1, 28, 28, 1)
+
+    else:
+        st.error(f"❌ Forma de entrada no soportada: {input_shape}")
+        st.stop()
+
+    return img
+
+# -------------------------------
+# Interfaz
+# -------------------------------
+st.title("Reconocimiento de Dígitos – Lenguaje de Señas")
 st.write("Sube una imagen (PNG o JPG) de un número del 0 al 9.")
 
 uploaded_file = st.file_uploader(
@@ -38,16 +63,18 @@ uploaded_file = st.file_uploader(
     type=["png", "jpg", "jpeg"]
 )
 
-
+# -------------------------------
+# Predicción
+# -------------------------------
 if uploaded_file is not None:
     image = Image.open(uploaded_file)
 
     st.subheader("Imagen subida")
     st.image(image, width=150)
 
-    img_28, img_cnn = reshape_img(image)
+    img_input = preprocess_image(image, model)
 
-    prediction = model.predict(img_cnn)
+    prediction = model.predict(img_input)
     probs = prediction[0]
     predicted_class = int(np.argmax(probs))
 

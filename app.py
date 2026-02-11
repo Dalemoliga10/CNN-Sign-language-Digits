@@ -25,11 +25,8 @@ def reshape_img(image):
     # Normalizar
     img = img / 255.0
 
-    # Si tu dataset es fondo negro / número blanco, comenta la siguiente línea
-    # img = 1 - img
+    img_cnn = img.reshape(1, 1, 28, 28)
 
-    # CNN espera: (batch, height, width, channels)
-    img_cnn = img.reshape(1, 28, 28, 1)
 
     return img, img_cnn
 
